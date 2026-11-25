@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Full screen, drawing under the camera cutout so the game gets the whole panel (2340x1080 on a Galaxy S23). -->
+    <style name="Fullscreen" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
+    <!-- Smoky charcoal launch theme for Launcher & Importer (eliminates Material grey cold-start flash). -->
+    <style name="OT2LauncherTheme" parent="Fullscreen">
+        <item name="android:windowBackground">@color/ot2_ink_void</item>
+        <item name="android:colorBackground">@color/ot2_ink_void</item>
+        <item name="android:navigationBarColor">@color/ot2_ink_void</item>
+        <item name="android:statusBarColor">@color/ot2_ink_void</item>
+    </style>
+</resources>
