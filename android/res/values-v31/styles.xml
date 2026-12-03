@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="OT2LauncherTheme" parent="Fullscreen">
+        <item name="android:windowBackground">@color/ot2_ink_void</item>
+        <item name="android:colorBackground">@color/ot2_ink_void</item>
+        <item name="android:navigationBarColor">@color/ot2_ink_void</item>
+        <item name="android:statusBarColor">@color/ot2_ink_void</item>
+        <item name="android:windowSplashScreenBackground">@color/ot2_ink_void</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ot2_ink_void</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>
