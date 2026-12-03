@@ -1,0 +1,113 @@
+name: Bug Report
+description: Report a crash, visual glitch, audio bug, or launcher issue (logs required)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! **Issues submitted without debug logs (`octopath2-log.txt`) or with incomplete device info will be closed.**
+        For setup help, questions, or general compatibility chat, please use [GitHub Discussions](https://github.com/Chakeyy/Solistia-Android/discussions).
+
+  - type: dropdown
+    id: version
+    attributes:
+      label: Solistia-Android Version
+      options:
+        - v0.1.0-beta
+        - Built from source (mention commit below)
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device, SoC, GPU & Vulkan Driver
+      description: Include phone model, SoC/GPU, RAM, Android version, and whether you used the stock driver or a custom Turnip/Vulkan driver.
+      placeholder: "e.g., Redmi Note 14 4G | Helio G99 Ultra | Mali-G57 MC2 | 8 GB RAM | Android 14 | Stock Driver"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: gpu_vendor
+    attributes:
+      label: GPU Family
+      options:
+        - ARM Mali
+        - Qualcomm Adreno
+        - Samsung Xclipse
+        - PowerVR
+        - Other / Unknown
+    validations:
+      required: true
+
+  - type: dropdown
+    id: game_image
+    attributes:
+      label: Game Image
+      description: Only the base v1.0.0 release (Title ID 0100A3501946E000) is supported.
+      options:
+        - Octopath Traveler II 1.0.0 base (.xci)
+        - Octopath Traveler II 1.0.0 base (.nsp)
+        - Other / Updated / Modded (unsupported)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Issue Type
+      options:
+        - Crash / Force Close
+        - Black Screen / Visual Glitch
+        - Audio Issue
+        - Performance / Low FPS
+        - Launcher / Shader Prepare / Controls
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: What Happened & Steps to Reproduce
+      description: Describe the exact in-game area/scene, launcher settings (Resolution, Graphics preset, CAS, FXAA, custom overrides), and how to reproduce it.
+      placeholder: |
+        1. Settings: 720p, Graphics Low, CAS Medium, FXAA Off, Per-Effect Overrides Auto
+        2. Location: Hikari Chapter 1 battleground
+        3. Action: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug Logs (octopath2-log.txt) - REQUIRED
+      description: |
+        How to export logs:
+        1. Open the launcher -> **Files -> Logs** -> enable logging.
+        2. Reproduce the crash or visual bug.
+        3. Reopen the launcher -> **Files -> Logs** -> tap **Export Debug Logs**.
+        4. Drag & drop `Download/octopath2-log.txt` into the box below (or upload it as a `.txt` attachment).
+      placeholder: "Attach Download/octopath2-log.txt here (drag & drop or paste relevant crash/error lines + attach full file)."
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or Screen Recording (Optional, helpful for visual bugs)
+      placeholder: "Drag & drop screenshots or clips here if this is a visual or UI issue."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Required Checks
+      options:
+        - label: I have attached `octopath2-log.txt` (I understand reports without logs will be closed).
+          required: true
+        - label: I am using my own legally dumped base 1.0.0 copy and this issue does not ask for game files or keys.
+          required: true
+        - label: I searched existing open/closed issues and Discussions for duplicates.
+          required: true
