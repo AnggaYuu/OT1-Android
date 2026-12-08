@@ -12,11 +12,6 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Unpack Octopath 1 port files
-        run: |
-          unzip -oq Solistia-Octopath1-port.zip -d /tmp/port
-          cp -a /tmp/port/Solistia-Octopath1-port/. .
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
