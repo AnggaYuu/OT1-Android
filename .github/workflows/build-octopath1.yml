@@ -33,6 +33,11 @@ jobs:
           mkdir -p private/build/spirv_harness_android
           cp prebuilt/spirv_harness_android/libspirvharness.so private/build/spirv_harness_android/
 
+      - name: Ambil header Vulkan
+        run: |
+          git clone --depth 1 --branch vulkan-sdk-1.4.357.0 https://github.com/KhronosGroup/Vulkan-Headers "$RUNNER_TEMP/vkh"
+          echo "VULKAN_SDK=$RUNNER_TEMP/vkh" >> "$GITHUB_ENV"
+
       - name: Build
         run: bash android/build_apk.sh --game octopath1 --nce --release
 
