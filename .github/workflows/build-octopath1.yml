@@ -1,0 +1,47 @@
+name: Build Octopath Traveler 1 APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Unpack Octopath 1 port files
+        run: |
+          unzip -oq Solistia-Octopath1-port.zip -d /tmp/port
+          cp -a /tmp/port/Solistia-Octopath1-port/. .
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK pieces and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake zip unzip
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;28.2.13676358" "build-tools;35.0.0" "platforms;android-35"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Place the prebuilt shader translator
+        run: |
+          mkdir -p private/build/spirv_harness_android
+          cp prebuilt/spirv_harness_android/libspirvharness.so private/build/spirv_harness_android/
+
+      - name: Build
+        run: bash android/build_apk.sh --game octopath1 --nce --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: octopath1-apk
+          path: private/octopath1/apk_nce/octopath1.apk
