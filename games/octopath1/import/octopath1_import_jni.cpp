@@ -116,27 +116,13 @@ int run(int nsp_fd, const std::string& nsp_name, const std::string& keys, const 
     ensure_dir(work_dir);
     const std::string extracted = work_dir + "/shaders";
     long blocks = octopath1::extract_shaders(*game, extracted, [](int d, int t) { g_done = d, g_total = t; }, err);
-    // Octopath Traveler 1: the pak reader only knows UE4 Pak v11. When it cannot read the pak, do not stop:
-    // the runtime translates shaders on demand (libspirvharness.so JIT) - first-run stutter instead of a failure.
-    const bool skipped = blocks < 0;
-    if (skipped) {
-        std::fprintf(stderr, "[octopath1 import] shader pre-translation skipped: %s\n", err.c_str());
-        blocks = 0;
-        set_error("");
-    }
+    // Octopath Traveler 1: stop with the reason instead of silently importing 0 shaders, which made the app
+    // jump straight to Play with an empty shader cache.
+    if (blocks < 0) return fail("shader extraction failed: " + err);
+    if (blocks == 0) return fail("shader extraction found 0 shaders in the game pak");
 
     // 3. Translate Maxwell -> SPIR-V via libspirvharness.so
     g_phase = 3, g_done = 0, g_total = int(blocks);
-    if (skipped) {
-        ensure_dir(data_dir + "/spirv");
-        if (FILE* f = std::fopen((data_dir + "/spirv/import.txt").c_str(), "w")) {
-            std::fprintf(f, "%s\n%s\n0 shaders\nschema=3\n", nsp_name.c_str(), id);
-            std::fclose(f);
-        }
-        remove_tree(work_dir);
-        g_phase = 5;
-        return 0;
-    }
     void* lib = dlopen("libspirvharness.so", RTLD_NOW);
     if (!lib) return fail(std::string("missing libspirvharness.so: ") + dlerror());
     auto harness = reinterpret_cast<HarnessMain>(dlsym(lib, "spirv_harness_main"));

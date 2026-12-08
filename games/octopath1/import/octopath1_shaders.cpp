@@ -1,4 +1,4 @@
-// Octopath Traveler on-device Maxwell shader extractor (UE4 4.27.2 Pak v11).
+// Octopath Traveler on-device Maxwell shader extractor (UE4 Pak v11, plus legacy v3-v8 for Octopath Traveler 1).
 // Derived from the Octopath Traveler II extractor; UNTESTED on Octopath Traveler 1. Only Pak v11 is read.
 // - RomFS contains /Majesty/Content/Paks/Switch pak (UE4 Pak v11, unencrypted, Zlib).
 // - Engine/GlobalShaderCache-SF_GLSL_SWITCH.bin and material/UI/effect .uexp assets contain
@@ -241,6 +241,7 @@ struct PakEntryInfo {
     uint64_t uncomp_size = 0;
     uint32_t comp_method = 0;
     uint32_t block_count = 0;
+    bool abs_blocks = false;  // Pak < v5: compression block offsets are absolute in the pak
 };
 
 bool decode_pak_entry(const uint8_t* enc, size_t enc_sz, int32_t eoff, PakEntryInfo& out) {
@@ -315,8 +316,12 @@ bool read_pak_file(const nxi::GameImage& game, const nxi::GameImage::Entry& pak,
     out_buf.resize(size_t(e.uncomp_size));
     size_t dst_pos = 0;
     for (uint32_t i = 0; i < bc; i++) {
-        const uint64_t bs = le64(raw_buf.data() + 52 + size_t(i) * 16);
-        const uint64_t be = le64(raw_buf.data() + 60 + size_t(i) * 16);
+        uint64_t bs = le64(raw_buf.data() + 52 + size_t(i) * 16);
+        uint64_t be = le64(raw_buf.data() + 60 + size_t(i) * 16);
+        if (e.abs_blocks) {
+            if (bs < e.offset || be < e.offset) return false;
+            bs -= e.offset, be -= e.offset;
+        }
         if (be <= bs || be > raw_buf.size() || dst_pos >= out_buf.size()) return false;
         uLongf dst_len = static_cast<uLongf>(out_buf.size() - dst_pos);
         int zr = uncompress(out_buf.data() + dst_pos, &dst_len, raw_buf.data() + bs, static_cast<uLong>(be - bs));
@@ -375,97 +380,163 @@ long extract_shaders(const nxi::GameImage& game, const std::string& out_dir,
             }
         }
         if (magic_pos < 17) throw Fail("invalid UE4 Pak footer magic");
-        {
-            const uint32_t pak_ver = le32(tail + magic_pos + 4);
-            if (pak_ver != 11) {
-                throw Fail(pak_name + ": UE4 Pak version " + std::to_string(pak_ver) +
-                           " is not supported by this reader (only v11)");
-            }
+        const uint32_t pak_ver = le32(tail + magic_pos + 4);
+        if (pak_ver != 11 && (pak_ver < 3 || pak_ver > 8)) {
+            throw Fail(pak_name + ": UE4 Pak version " + std::to_string(pak_ver) +
+                       " is not supported by this reader (v3-v8 and v11)");
         }
-        const uint8_t* footer = tail + (magic_pos - 17);
-        if (footer[16] != 0) throw Fail("encrypted UE4 Pak index is not supported");
-        const uint64_t index_off = le64(footer + 25);
-        const uint64_t index_sz = le64(footer + 33);
-        if (index_off + index_sz > pak->size || index_sz > (64u << 20)) {
-            throw Fail("invalid UE4 Pak index bounds");
-        }
-
-        // 2. Read Primary Index (holds EncodedPakEntries + FullDirectoryIndex offset).
-        std::vector<uint8_t> pidx(static_cast<size_t>(index_sz));
-        if (game.read(*pak, index_off, pidx.data(), pidx.size()) != pidx.size()) {
-            throw Fail("failed reading Switch pak primary index");
-        }
-        size_t p = 0;
-        std::string mount;
-        if (!read_fstring(pidx.data(), pidx.size(), p, mount) || p + 16 > pidx.size()) {
-            throw Fail("truncated UE4 Pak primary index");
-        }
-        p += 12;  // NumEntries (4) + PathHashSeed (8)
-        uint32_t has_path_hash = le32(pidx.data() + p);
-        p += 4;
-        if (has_path_hash) p += 36;  // off(8) + sz(8) + sha1(20)
-        if (p + 4 > pidx.size()) throw Fail("truncated UE4 Pak directory index header");
-        uint32_t has_full_dir = le32(pidx.data() + p);
-        p += 4;
-        if (!has_full_dir || p + 40 > pidx.size()) throw Fail("UE4 Pak missing FullDirectoryIndex");
-        const uint64_t fd_off = le64(pidx.data() + p);
-        const uint64_t fd_sz = le64(pidx.data() + p + 8);
-        p += 36;  // off(8) + sz(8) + sha1(20)
-        const uint32_t enc_sz = le32(pidx.data() + p);
-        p += 4;
-        if (p + enc_sz > pidx.size() || fd_off + fd_sz > pak->size || fd_sz > (64u << 20)) {
-            throw Fail("invalid UE4 Pak encoded entry / directory bounds");
-        }
-        const uint8_t* enc_data = pidx.data() + p;
-
-        // 3. Parse FullDirectoryIndex and collect candidate shader containers.
         std::vector<PakEntryInfo> candidates;
-        {
-            std::vector<uint8_t> fdir(static_cast<size_t>(fd_sz));
-            if (game.read(*pak, fd_off, fdir.data(), fdir.size()) != fdir.size()) {
-                throw Fail("failed reading Switch pak directory index");
+        if (pak_ver == 11) {
+            const uint8_t* footer = tail + (magic_pos - 17);
+            if (footer[16] != 0) throw Fail("encrypted UE4 Pak index is not supported");
+            const uint64_t index_off = le64(footer + 25);
+            const uint64_t index_sz = le64(footer + 33);
+            if (index_off + index_sz > pak->size || index_sz > (64u << 20)) {
+                throw Fail("invalid UE4 Pak index bounds");
             }
-            size_t q = 0;
-            if (q + 4 > fdir.size()) throw Fail("truncated FullDirectoryIndex");
-            const int32_t ndirs = sle32(fdir.data() + q);
-            q += 4;
-            std::string dname, fname;
-            for (int32_t d = 0; d < ndirs; d++) {
-                if (!read_fstring(fdir.data(), fdir.size(), q, dname) || q + 4 > fdir.size()) break;
-                const int32_t nfiles = sle32(fdir.data() + q);
+
+            // 2. Read Primary Index (holds EncodedPakEntries + FullDirectoryIndex offset).
+            std::vector<uint8_t> pidx(static_cast<size_t>(index_sz));
+            if (game.read(*pak, index_off, pidx.data(), pidx.size()) != pidx.size()) {
+                throw Fail("failed reading Switch pak primary index");
+            }
+            size_t p = 0;
+            std::string mount;
+            if (!read_fstring(pidx.data(), pidx.size(), p, mount) || p + 16 > pidx.size()) {
+                throw Fail("truncated UE4 Pak primary index");
+            }
+            p += 12;  // NumEntries (4) + PathHashSeed (8)
+            uint32_t has_path_hash = le32(pidx.data() + p);
+            p += 4;
+            if (has_path_hash) p += 36;  // off(8) + sz(8) + sha1(20)
+            if (p + 4 > pidx.size()) throw Fail("truncated UE4 Pak directory index header");
+            uint32_t has_full_dir = le32(pidx.data() + p);
+            p += 4;
+            if (!has_full_dir || p + 40 > pidx.size()) throw Fail("UE4 Pak missing FullDirectoryIndex");
+            const uint64_t fd_off = le64(pidx.data() + p);
+            const uint64_t fd_sz = le64(pidx.data() + p + 8);
+            p += 36;  // off(8) + sz(8) + sha1(20)
+            const uint32_t enc_sz = le32(pidx.data() + p);
+            p += 4;
+            if (p + enc_sz > pidx.size() || fd_off + fd_sz > pak->size || fd_sz > (64u << 20)) {
+                throw Fail("invalid UE4 Pak encoded entry / directory bounds");
+            }
+            const uint8_t* enc_data = pidx.data() + p;
+
+            // 3. Parse FullDirectoryIndex and collect candidate shader containers.
+            {
+                std::vector<uint8_t> fdir(static_cast<size_t>(fd_sz));
+                if (game.read(*pak, fd_off, fdir.data(), fdir.size()) != fdir.size()) {
+                    throw Fail("failed reading Switch pak directory index");
+                }
+                size_t q = 0;
+                if (q + 4 > fdir.size()) throw Fail("truncated FullDirectoryIndex");
+                const int32_t ndirs = sle32(fdir.data() + q);
                 q += 4;
-                const std::string dl = to_lower_ascii(dname);
-                const bool skip_dir =
-                    contains_icase(dl, "/sound/") || contains_icase(dl, "/movie/") || contains_icase(dl, "/story/");
-                for (int32_t f = 0; f < nfiles; f++) {
-                    if (!read_fstring(fdir.data(), fdir.size(), q, fname) || q + 4 > fdir.size()) break;
-                    const int32_t eoff = sle32(fdir.data() + q);
+                std::string dname, fname;
+                for (int32_t d = 0; d < ndirs; d++) {
+                    if (!read_fstring(fdir.data(), fdir.size(), q, dname) || q + 4 > fdir.size()) break;
+                    const int32_t nfiles = sle32(fdir.data() + q);
                     q += 4;
-                    if (skip_dir) continue;
-                    const bool is_gsc = fname.find("GlobalShaderCache") != std::string::npos;
-                    if (!is_gsc) {
-                        if (!ends_with(fname, ".uexp")) continue;
-                        const std::string fl = to_lower_ascii(fname);
-                        if (contains_icase(fl, "tx_") || contains_icase(fl, "md_") || contains_icase(fl, "anim") ||
-                            contains_icase(fl, "vo_") || contains_icase(fl, "se_") || contains_icase(fl, "bgm_") ||
-                            contains_icase(fl, "tutorial_") || contains_icase(fl, "seq_")) {
-                            continue;
+                    const std::string dl = to_lower_ascii(dname);
+                    const bool skip_dir =
+                        contains_icase(dl, "/sound/") || contains_icase(dl, "/movie/") || contains_icase(dl, "/story/");
+                    for (int32_t f = 0; f < nfiles; f++) {
+                        if (!read_fstring(fdir.data(), fdir.size(), q, fname) || q + 4 > fdir.size()) break;
+                        const int32_t eoff = sle32(fdir.data() + q);
+                        q += 4;
+                        if (skip_dir) continue;
+                        const bool is_gsc = fname.find("GlobalShaderCache") != std::string::npos;
+                        if (!is_gsc) {
+                            if (!ends_with(fname, ".uexp")) continue;
+                            const std::string fl = to_lower_ascii(fname);
+                            if (contains_icase(fl, "tx_") || contains_icase(fl, "md_") || contains_icase(fl, "anim") ||
+                                contains_icase(fl, "vo_") || contains_icase(fl, "se_") || contains_icase(fl, "bgm_") ||
+                                contains_icase(fl, "tutorial_") || contains_icase(fl, "seq_")) {
+                                continue;
+                            }
+                            if (starts_with(fl, "tx") || starts_with(fl, "ri_") || starts_with(fl, "dt_") ||
+                                starts_with(fl, "t_")) {
+                                continue;
+                            }
                         }
-                        if (starts_with(fl, "tx") || starts_with(fl, "ri_") || starts_with(fl, "dt_") ||
-                            starts_with(fl, "t_")) {
-                            continue;
+                        PakEntryInfo info;
+                        if (!decode_pak_entry(enc_data, enc_sz, eoff, info)) continue;
+                        if (is_gsc || (info.uncomp_size >= 1024 && info.uncomp_size <= (32u << 20))) {
+                            candidates.push_back(info);
                         }
-                    }
-                    PakEntryInfo info;
-                    if (!decode_pak_entry(enc_data, enc_sz, eoff, info)) continue;
-                    if (is_gsc || (info.uncomp_size >= 1024 && info.uncomp_size <= (32u << 20))) {
-                        candidates.push_back(info);
                     }
                 }
             }
+            std::vector<uint8_t>().swap(pidx);
+        } else {
+            // UE4 Pak v3..v8 (Octopath Traveler 1 ships an older UE4 than TC2): legacy index =
+            // MountPoint, NumEntries, then per entry Filename + FPakEntry. Footer: [bEncryptedIndex] Magic Version
+            // IndexOffset IndexSize Hash.
+            if (pak_ver >= 4 && tail[magic_pos - 1] != 0) throw Fail("encrypted UE4 Pak index is not supported");
+            const uint64_t index_off = le64(tail + magic_pos + 8);
+            const uint64_t index_sz = le64(tail + magic_pos + 16);
+            if (index_off + index_sz > pak->size || index_sz > (128u << 20)) {
+                throw Fail("invalid UE4 Pak index bounds");
+            }
+            std::vector<uint8_t> idx(static_cast<size_t>(index_sz));
+            if (game.read(*pak, index_off, idx.data(), idx.size()) != idx.size()) {
+                throw Fail("failed reading Switch pak index");
+            }
+            size_t q = 0;
+            std::string mount, fname;
+            if (!read_fstring(idx.data(), idx.size(), q, mount) || q + 4 > idx.size()) {
+                throw Fail("truncated UE4 Pak index");
+            }
+            const int32_t nentries = sle32(idx.data() + q);
+            q += 4;
+            for (int32_t i = 0; i < nentries; i++) {
+                if (!read_fstring(idx.data(), idx.size(), q, fname)) break;
+                if (q + 28 > idx.size()) break;
+                PakEntryInfo info;
+                info.offset = le64(idx.data() + q);
+                info.comp_size = le64(idx.data() + q + 8);
+                info.uncomp_size = le64(idx.data() + q + 16);
+                info.comp_method = le32(idx.data() + q + 24);
+                q += 28;
+                if (pak_ver < 2) q += 8;  // Timestamp
+                q += 20;                  // SHA1
+                if (info.comp_method != 0) {
+                    if (q + 4 > idx.size()) break;
+                    info.block_count = le32(idx.data() + q);
+                    q += 4 + size_t(info.block_count) * 16;
+                }
+                q += 5;  // bEncrypted(1) + CompressionBlockSize(4)
+                if (q > idx.size()) break;
+                info.abs_blocks = pak_ver < 5;  // RelativeChunkOffsets arrived in v5
+                const std::string full = to_lower_ascii(mount + fname);
+                if (contains_icase(full, "/sound/") || contains_icase(full, "/movie/") ||
+                    contains_icase(full, "/story/")) {
+                    continue;
+                }
+                const size_t slash = fname.find_last_of('/');
+                const std::string base = slash == std::string::npos ? fname : fname.substr(slash + 1);
+                const bool is_gsc = base.find("GlobalShaderCache") != std::string::npos;
+                if (!is_gsc) {
+                    if (!ends_with(base, ".uexp")) continue;
+                    const std::string fl = to_lower_ascii(base);
+                    if (contains_icase(fl, "tx_") || contains_icase(fl, "md_") || contains_icase(fl, "anim") ||
+                        contains_icase(fl, "vo_") || contains_icase(fl, "se_") || contains_icase(fl, "bgm_") ||
+                        contains_icase(fl, "tutorial_") || contains_icase(fl, "seq_")) {
+                        continue;
+                    }
+                    if (starts_with(fl, "tx") || starts_with(fl, "ri_") || starts_with(fl, "dt_") ||
+                        starts_with(fl, "t_")) {
+                        continue;
+                    }
+                }
+                if (info.comp_method != 0 && (info.comp_method & 0x0Fu) != 1u) continue;  // zlib only
+                if (is_gsc || (info.uncomp_size >= 1024 && info.uncomp_size <= (32u << 20))) {
+                    candidates.push_back(info);
+                }
+            }
         }
-        // Release primary index now that all candidate PakEntryInfo structs are decoded.
-        std::vector<uint8_t>().swap(pidx);
+        if (candidates.empty()) throw Fail(pak_name + ": no shader containers found in pak index");
 
         // Sort by Pak file offset for sequential AES-CTR I/O throughput.
         std::sort(candidates.begin(), candidates.end(),
