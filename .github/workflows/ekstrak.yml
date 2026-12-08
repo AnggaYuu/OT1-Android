@@ -8,9 +8,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          unzip -o Solistia-Octopath1-port(2).zip -d /tmp/x -x '*/.github/*'
+          unzip -o Solistia-Octopath1-port.zip -d /tmp/x -x '*/.github/*'
           cp -a /tmp/x/Solistia-Octopath1-port/. .
-          git rm -q Solistia-Octopath1-port(2).zip
+          git rm -q Solistia-Octopath1-port.zip
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A -f .
