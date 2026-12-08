@@ -285,7 +285,7 @@ if(ANDROID AND NX_GAME STREQUAL "octopath2")
     target_link_options(octopath2import PRIVATE -Wl,-z,max-page-size=16384)
 endif()
 
-# Octopath Traveler (1) importer (games/octopath1/import): same layout as the TC2 one, UNTESTED.
+# Octopath Traveler 1 importer (games/octopath1/import): same layout as the TC2 one, UNTESTED.
 if(ANDROID AND NX_GAME STREQUAL "octopath1")
     add_library(octopath1import SHARED games/octopath1/import/octopath1_import_jni.cpp
         games/octopath1/import/octopath1_shaders.cpp

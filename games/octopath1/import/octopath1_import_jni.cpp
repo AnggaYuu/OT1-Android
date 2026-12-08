@@ -1,5 +1,5 @@
 // On-device importer JNI bridge for Octopath Traveler (liboctopath1import.so, ":import" process).
-// Validates Title ID (010043900C198000), extracts UE4 Pak v11 Maxwell shaders (octopath1_shaders.cpp),
+// Validates Title ID (010057D006492000), extracts UE4 Pak v11 Maxwell shaders (octopath1_shaders.cpp),
 // and invokes libspirvharness.so to pre-translate them into <data>/spirv (eliminating in-game JIT stutter).
 #include <dirent.h>
 #include <dlfcn.h>
@@ -28,7 +28,7 @@ std::string tid_str(uint64_t t) {
 }
 
 bool is_supported_title(uint64_t t) {
-    return (t & ~0xFFFull) == 0x010043900C198000ull;  // Octopath Traveler (Base + Updates). ID from memory: verify against your dump.
+    return (t & ~0xFFFull) == 0x010057D006492000ull;  // Octopath Traveler (Base + Updates).
 }
 
 std::atomic<int> g_phase{0}, g_done{0}, g_total{0};
@@ -103,7 +103,7 @@ int run(int nsp_fd, const std::string& nsp_name, const std::string& keys, const 
     if (!game) return fail(err);
     if (!is_supported_title(game->title_id()))
         return fail("unsupported Title ID: " + tid_str(game->title_id()) +
-                    " (expected Octopath Traveler 010043900C198000)");
+                    " (expected Octopath Traveler 010057D006492000)");
     auto main_it = game->exefs().find("main");
     if (main_it == game->exefs().end() || main_it->second.size() < 0x48) return fail("ExeFS is missing main");
     if (game->exefs().find("sdk") == game->exefs().end()) return fail("ExeFS is missing sdk");
@@ -116,7 +116,7 @@ int run(int nsp_fd, const std::string& nsp_name, const std::string& keys, const 
     ensure_dir(work_dir);
     const std::string extracted = work_dir + "/shaders";
     long blocks = octopath1::extract_shaders(*game, extracted, [](int d, int t) { g_done = d, g_total = t; }, err);
-    // Octopath Traveler (1): the pak reader only knows UE4 Pak v11. When it cannot read the pak, do not stop:
+    // Octopath Traveler 1: the pak reader only knows UE4 Pak v11. When it cannot read the pak, do not stop:
     // the runtime translates shaders on demand (libspirvharness.so JIT) - first-run stutter instead of a failure.
     const bool skipped = blocks < 0;
     if (skipped) {

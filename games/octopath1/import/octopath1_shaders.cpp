@@ -1,5 +1,5 @@
 // Octopath Traveler on-device Maxwell shader extractor (UE4 4.27.2 Pak v11).
-// Derived from the Octopath Traveler II extractor; UNTESTED on Octopath Traveler (1). Only Pak v11 is read.
+// Derived from the Octopath Traveler II extractor; UNTESTED on Octopath Traveler 1. Only Pak v11 is read.
 // - RomFS contains /Majesty/Content/Paks/Switch pak (UE4 Pak v11, unencrypted, Zlib).
 // - Engine/GlobalShaderCache-SF_GLSL_SWITCH.bin and material/UI/effect .uexp assets contain
 //   LZ4-block-compressed Switch GLSL shader blobs ("LSLG") embedding GLSLC control (0x98761234)
@@ -334,7 +334,7 @@ long extract_shaders(const nxi::GameImage& game, const std::string& out_dir,
     try {
         make_dir(out_dir);
 
-        // Octopath Traveler (1): the project folder name is not known to match TC2's "Majesty", so look for
+        // Octopath Traveler 1: the project folder name is not known to match TC2's "Majesty", so look for
         // <Project>/Content/Paks/*.pak (preferring *-Switch.pak) in the RomFS root.
         const nxi::GameImage::Entry* pak = nullptr;
         std::string pak_name = "pak";

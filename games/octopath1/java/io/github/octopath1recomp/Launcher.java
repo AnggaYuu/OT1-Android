@@ -708,7 +708,7 @@ public class Launcher extends Activity {
     }
 
     static final String[] KNOWN_BUILDS = {
-        // Octopath Traveler (1): build IDs not collected yet; empty = accept any build.
+        // Octopath Traveler 1: build IDs not collected yet; empty = accept any build.
     };
 
     String wrongBuild() {
@@ -1754,7 +1754,7 @@ public class Launcher extends Activity {
         int aboutStart = list.getChildCount();
         addActionRow(list,
                 "Solistia-Android  " + buildVersionStamp(),
-                "By Chakeyy/xgHinata \u2022 Octopath Traveler (1): Angga Yuu",
+                "By Chakeyy/xgHinata \u2022 Octopath Traveler 1: Angga Yuu",
                 t("CRÉDITOS", "CREDITS"),
                 new View.OnClickListener() {
                     @Override
@@ -1766,8 +1766,8 @@ public class Launcher extends Activity {
                         "Optimization, UE4/NVN rendering fixes, 5-tap CAS, launcher overhaul & maintenance"));
         addInfoRow(list,
                 "Angga Yuu",
-                t("Adaptación para Octopath Traveler (1) (base de Solistia-Android)",
-                        "Octopath Traveler (1) adaptation (based on Solistia-Android)"));
+                t("Adaptación para Octopath Traveler 1 (base de Solistia-Android)",
+                        "Octopath Traveler 1 adaptation (based on Solistia-Android)"));
         addInfoRow(list,
                 "xg-hinata",
                 t("Arranque inicial del motor de Octopath Traveler y correcciones tempranas antes del traspaso",
@@ -1952,14 +1952,14 @@ public class Launcher extends Activity {
 
     private void showCreditsDialog() {
         String title = "SOLISTIA-ANDROID  " + buildVersionStamp();
-        String msg = "By Chakeyy/xgHinata\nOctopath Traveler (1) port: Angga Yuu\n\n"
+        String msg = "By Chakeyy/xgHinata\nOctopath Traveler 1 port: Angga Yuu\n\n"
                 + t("Chakeyy - Optimización, correcciones UE4/NVN, CAS 5-tap, rediseño del lanzador y mantenimiento.\n"
-                        + "Angga Yuu - Adaptación para Octopath Traveler (1).\n"
+                        + "Angga Yuu - Adaptación para Octopath Traveler 1.\n"
                         + "xg-hinata - Arranque inicial del motor y correcciones tempranas (traspasado a Chakeyy).\n\n"
                         + "Base: Brandon04Gonzalez, BelmanteGu, Ryujinx/Ryubing y libadrenotools (MIT).\n"
                         + "Solo motor. No se incluyen archivos ni claves del juego.",
                     "Chakeyy - Optimization, UE4/NVN rendering fixes, 5-tap CAS, launcher overhaul & maintenance.\n"
-                        + "Angga Yuu - Octopath Traveler (1) adaptation.\n"
+                        + "Angga Yuu - Octopath Traveler 1 adaptation.\n"
                         + "xg-hinata - Initial engine bring-up & early fixes (handed over to Chakeyy).\n\n"
                         + "Upstream: Brandon04Gonzalez, BelmanteGu, Ryujinx/Ryubing & libadrenotools (MIT).\n"
                         + "Engine only. No game files or keys included.");

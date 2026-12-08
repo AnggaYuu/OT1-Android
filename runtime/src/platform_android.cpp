@@ -1196,7 +1196,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_octopath2recomp_SwkbdHelper_nat
                                                                                                 jboolean ok, jstring jtext) {
     swkbd_native_result(env, cls, ok, jtext);
 }
-// Octopath Traveler (1) build: same helper class under its own package.
+// Octopath Traveler 1 build: same helper class under its own package.
 extern "C" JNIEXPORT void JNICALL Java_io_github_octopath1recomp_SwkbdHelper_nativeOnSwkbdResult(JNIEnv* env, jclass cls,
                                                                                                 jboolean ok, jstring jtext) {
     swkbd_native_result(env, cls, ok, jtext);

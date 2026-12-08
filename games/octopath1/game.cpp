@@ -1,4 +1,4 @@
-// Octopath Traveler (1) (010043900C198000): game-specific metadata and mobile NVN runtime defaults.
+// Octopath Traveler 1 (010057D006492000): game-specific metadata and mobile NVN runtime defaults.
 // Port scaffolding derived from the Octopath Traveler II glue (games/octopath2). UNTESTED: needs a real dump.
 // Engine: Unreal Engine 4 (older than TC2's 4.27.2) on NVN. The TC2-only shader-hash tweaks in runtime/src/nvn are
 // gated on id == "octopath2" and therefore off here.
@@ -18,7 +18,7 @@ namespace nx {
 const game::Info game::kInfo = {
     "octopath1",
     "Octopath Traveler",
-    0x010043900C198000ull,
+    0x010057D006492000ull,
     "io.github.octopath1recomp",
     "private/octopath1",
     0 /* main.npdm META +0x14: unknown for TC1; 0 = no virtual address memory */,

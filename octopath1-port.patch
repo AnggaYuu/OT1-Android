@@ -56,7 +56,7 @@ index c99806b..ec24869 100644
      target_link_options(octopath2import PRIVATE -Wl,-z,max-page-size=16384)
  endif()
  
-+# Octopath Traveler (1) importer (games/octopath1/import): same layout as the TC2 one, UNTESTED.
++# Octopath Traveler 1 importer (games/octopath1/import): same layout as the TC2 one, UNTESTED.
 +if(ANDROID AND NX_GAME STREQUAL "octopath1")
 +    add_library(octopath1import SHARED games/octopath1/import/octopath1_import_jni.cpp
 +        games/octopath1/import/octopath1_shaders.cpp
@@ -89,13 +89,13 @@ index 0000000..07f1bd0
 --- /dev/null
 +++ b/docs/OCTOPATH1.md
 @@ -0,0 +1,12 @@
-+# Octopath Traveler (1) port scaffolding (credit: Angga Yuu)
++# Octopath Traveler 1 port scaffolding (credit: Angga Yuu)
 +
 +Status: **UNTESTED**. Derived from `games/octopath2`; built with `bash android/build_apk.sh --game octopath1 --nce --release`
 +or the `Build Octopath Traveler 1 APK` GitHub Actions workflow.
 +
 +Assumptions to verify against your own dump:
-+- Title ID `010043900C198000` (game.cpp, import JNI). Fix both if your dump differs.
++- Title ID `010057D006492000` (game.cpp, import JNI). Fix both if your dump differs.
 +- The importer only reads UE4 Pak **v11**. Otherwise shader pre-translation is skipped and the runtime translates
 +  shaders on demand (stutter on first run).
 +- Build-ID check is disabled; no TC1 main.npdm values are known (system_resource_size = 0).
@@ -176,7 +176,7 @@ index 0000000..ff6f8ad
 --- /dev/null
 +++ b/games/octopath1/game.cpp
 @@ -0,0 +1,111 @@
-+// Octopath Traveler (1) (010043900C198000): game-specific metadata and mobile NVN runtime defaults.
++// Octopath Traveler 1 (010057D006492000): game-specific metadata and mobile NVN runtime defaults.
 +// Port scaffolding derived from the Octopath Traveler II glue (games/octopath2). UNTESTED: needs a real dump.
 +// Engine: Unreal Engine 4 (older than TC2's 4.27.2) on NVN. The TC2-only shader-hash tweaks in runtime/src/nvn are
 +// gated on id == "octopath2" and therefore off here.
@@ -196,7 +196,7 @@ index 0000000..ff6f8ad
 +const game::Info game::kInfo = {
 +    "octopath1",
 +    "Octopath Traveler",
-+    0x010043900C198000ull,
++    0x010057D006492000ull,
 +    "io.github.octopath1recomp",
 +    "private/octopath1",
 +    0 /* main.npdm META +0x14: unknown for TC1; 0 = no virtual address memory */,
@@ -455,7 +455,7 @@ index 0000000..a058cee
 +++ b/games/octopath1/import/octopath1_import_jni.cpp
 @@ -0,0 +1,194 @@
 +// On-device importer JNI bridge for Octopath Traveler (liboctopath1import.so, ":import" process).
-+// Validates Title ID (010043900C198000), extracts UE4 Pak v11 Maxwell shaders (octopath1_shaders.cpp),
++// Validates Title ID (010057D006492000), extracts UE4 Pak v11 Maxwell shaders (octopath1_shaders.cpp),
 +// and invokes libspirvharness.so to pre-translate them into <data>/spirv (eliminating in-game JIT stutter).
 +#include <dirent.h>
 +#include <dlfcn.h>
@@ -484,7 +484,7 @@ index 0000000..a058cee
 +}
 +
 +bool is_supported_title(uint64_t t) {
-+    return (t & ~0xFFFull) == 0x010043900C198000ull;  // Octopath Traveler (Base + Updates). ID from memory: verify against your dump.
++    return (t & ~0xFFFull) == 0x010057D006492000ull;  // Octopath Traveler (Base + Updates).
 +}
 +
 +std::atomic<int> g_phase{0}, g_done{0}, g_total{0};
@@ -559,7 +559,7 @@ index 0000000..a058cee
 +    if (!game) return fail(err);
 +    if (!is_supported_title(game->title_id()))
 +        return fail("unsupported Title ID: " + tid_str(game->title_id()) +
-+                    " (expected Octopath Traveler 010043900C198000)");
++                    " (expected Octopath Traveler 010057D006492000)");
 +    auto main_it = game->exefs().find("main");
 +    if (main_it == game->exefs().end() || main_it->second.size() < 0x48) return fail("ExeFS is missing main");
 +    if (game->exefs().find("sdk") == game->exefs().end()) return fail("ExeFS is missing sdk");
@@ -572,7 +572,7 @@ index 0000000..a058cee
 +    ensure_dir(work_dir);
 +    const std::string extracted = work_dir + "/shaders";
 +    long blocks = octopath1::extract_shaders(*game, extracted, [](int d, int t) { g_done = d, g_total = t; }, err);
-+    // Octopath Traveler (1): the pak reader only knows UE4 Pak v11. When it cannot read the pak, do not stop:
++    // Octopath Traveler 1: the pak reader only knows UE4 Pak v11. When it cannot read the pak, do not stop:
 +    // the runtime translates shaders on demand (libspirvharness.so JIT) - first-run stutter instead of a failure.
 +    const bool skipped = blocks < 0;
 +    if (skipped) {
@@ -655,7 +655,7 @@ index 0000000..8bf6b8d
 +++ b/games/octopath1/import/octopath1_shaders.cpp
 @@ -0,0 +1,596 @@
 +// Octopath Traveler on-device Maxwell shader extractor (UE4 4.27.2 Pak v11).
-+// Derived from the Octopath Traveler II extractor; UNTESTED on Octopath Traveler (1). Only Pak v11 is read.
++// Derived from the Octopath Traveler II extractor; UNTESTED on Octopath Traveler 1. Only Pak v11 is read.
 +// - RomFS contains /Majesty/Content/Paks/Switch pak (UE4 Pak v11, unencrypted, Zlib).
 +// - Engine/GlobalShaderCache-SF_GLSL_SWITCH.bin and material/UI/effect .uexp assets contain
 +//   LZ4-block-compressed Switch GLSL shader blobs ("LSLG") embedding GLSLC control (0x98761234)
@@ -990,7 +990,7 @@ index 0000000..8bf6b8d
 +    try {
 +        make_dir(out_dir);
 +
-+        // Octopath Traveler (1): the project folder name is not known to match TC2's "Majesty", so look for
++        // Octopath Traveler 1: the project folder name is not known to match TC2's "Majesty", so look for
 +        // <Project>/Content/Paks/*.pak (preferring *-Switch.pak) in the RomFS root.
 +        const nxi::GameImage::Entry* pak = nullptr;
 +        std::string pak_name = "pak";
@@ -2707,7 +2707,7 @@ index 0000000..d4a93bb
 +    }
 +
 +    static final String[] KNOWN_BUILDS = {
-+        // Octopath Traveler (1): build IDs not collected yet; empty = accept any build.
++        // Octopath Traveler 1: build IDs not collected yet; empty = accept any build.
 +    };
 +
 +    String wrongBuild() {
@@ -3753,7 +3753,7 @@ index 0000000..d4a93bb
 +        int aboutStart = list.getChildCount();
 +        addActionRow(list,
 +                "Solistia-Android  " + buildVersionStamp(),
-+                "By Chakeyy/xgHinata \u2022 Octopath Traveler (1): Angga Yuu",
++                "By Chakeyy/xgHinata \u2022 Octopath Traveler 1: Angga Yuu",
 +                t("CRÉDITOS", "CREDITS"),
 +                new View.OnClickListener() {
 +                    @Override
@@ -3765,8 +3765,8 @@ index 0000000..d4a93bb
 +                        "Optimization, UE4/NVN rendering fixes, 5-tap CAS, launcher overhaul & maintenance"));
 +        addInfoRow(list,
 +                "Angga Yuu",
-+                t("Adaptación para Octopath Traveler (1) (base de Solistia-Android)",
-+                        "Octopath Traveler (1) adaptation (based on Solistia-Android)"));
++                t("Adaptación para Octopath Traveler 1 (base de Solistia-Android)",
++                        "Octopath Traveler 1 adaptation (based on Solistia-Android)"));
 +        addInfoRow(list,
 +                "xg-hinata",
 +                t("Arranque inicial del motor de Octopath Traveler y correcciones tempranas antes del traspaso",
@@ -3951,14 +3951,14 @@ index 0000000..d4a93bb
 +
 +    private void showCreditsDialog() {
 +        String title = "SOLISTIA-ANDROID  " + buildVersionStamp();
-+        String msg = "By Chakeyy/xgHinata\nOctopath Traveler (1) port: Angga Yuu\n\n"
++        String msg = "By Chakeyy/xgHinata\nOctopath Traveler 1 port: Angga Yuu\n\n"
 +                + t("Chakeyy - Optimización, correcciones UE4/NVN, CAS 5-tap, rediseño del lanzador y mantenimiento.\n"
-+                        + "Angga Yuu - Adaptación para Octopath Traveler (1).\n"
++                        + "Angga Yuu - Adaptación para Octopath Traveler 1.\n"
 +                        + "xg-hinata - Arranque inicial del motor y correcciones tempranas (traspasado a Chakeyy).\n\n"
 +                        + "Base: Brandon04Gonzalez, BelmanteGu, Ryujinx/Ryubing y libadrenotools (MIT).\n"
 +                        + "Solo motor. No se incluyen archivos ni claves del juego.",
 +                    "Chakeyy - Optimization, UE4/NVN rendering fixes, 5-tap CAS, launcher overhaul & maintenance.\n"
-+                        + "Angga Yuu - Octopath Traveler (1) adaptation.\n"
++                        + "Angga Yuu - Octopath Traveler 1 adaptation.\n"
 +                        + "xg-hinata - Initial engine bring-up & early fixes (handed over to Chakeyy).\n\n"
 +                        + "Upstream: Brandon04Gonzalez, BelmanteGu, Ryujinx/Ryubing & libadrenotools (MIT).\n"
 +                        + "Engine only. No game files or keys included.");
@@ -8518,7 +8518,7 @@ index 2bcf695..f4eb73f 100644
                                                                                                  jboolean ok, jstring jtext) {
      swkbd_native_result(env, cls, ok, jtext);
  }
-+// Octopath Traveler (1) build: same helper class under its own package.
++// Octopath Traveler 1 build: same helper class under its own package.
 +extern "C" JNIEXPORT void JNICALL Java_io_github_octopath1recomp_SwkbdHelper_nativeOnSwkbdResult(JNIEnv* env, jclass cls,
 +                                                                                                jboolean ok, jstring jtext) {
 +    swkbd_native_result(env, cls, ok, jtext);
