@@ -1196,6 +1196,11 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_octopath2recomp_SwkbdHelper_nat
                                                                                                 jboolean ok, jstring jtext) {
     swkbd_native_result(env, cls, ok, jtext);
 }
+// Octopath Traveler (1) build: same helper class under its own package.
+extern "C" JNIEXPORT void JNICALL Java_io_github_octopath1recomp_SwkbdHelper_nativeOnSwkbdResult(JNIEnv* env, jclass cls,
+                                                                                                jboolean ok, jstring jtext) {
+    swkbd_native_result(env, cls, ok, jtext);
+}
 
 // Frames presented so far, for the launcher's FPS counter (GameActivity.nativeFrames, in the game's own process).
 extern "C" JNIEXPORT jlong JNICALL Java_io_github_belmantegu_wonderrecomp_GameActivity_nativeFrames(JNIEnv*, jclass) {

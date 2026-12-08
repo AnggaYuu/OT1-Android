@@ -85,6 +85,7 @@ const Layout kLayouts[] = {
     {"prime", kP5R, std::size(kP5R), true, 0, 0.15f, 0.76f},
     {"fe3h", kP5R, std::size(kP5R), true, 0, 0.15f, 0.76f},
     {"octopath2", kP5R, std::size(kP5R), true, 0, 0.15f, 0.76f},
+    {"octopath1", kP5R, std::size(kP5R), true, 0, 0.15f, 0.76f},
 };
 
 const Layout* layout() {

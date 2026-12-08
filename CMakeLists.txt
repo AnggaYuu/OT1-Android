@@ -285,6 +285,17 @@ if(ANDROID AND NX_GAME STREQUAL "octopath2")
     target_link_options(octopath2import PRIVATE -Wl,-z,max-page-size=16384)
 endif()
 
+# Octopath Traveler (1) importer (games/octopath1/import): same layout as the TC2 one, UNTESTED.
+if(ANDROID AND NX_GAME STREQUAL "octopath1")
+    add_library(octopath1import SHARED games/octopath1/import/octopath1_import_jni.cpp
+        games/octopath1/import/octopath1_shaders.cpp
+        "${NX_IMPORTER_DIR}/nximport.cpp" "${NX_IMPORTER_DIR}/nxcrypto.cpp")
+    target_include_directories(octopath1import PRIVATE "${NX_IMPORTER_DIR}" games/octopath1/import)
+    target_compile_options(octopath1import PRIVATE -O2 -fvisibility=hidden -march=armv8-a+crypto)
+    target_link_libraries(octopath1import PRIVATE log dl z)
+    target_link_options(octopath1import PRIVATE -Wl,-z,max-page-size=16384)
+endif()
+
 # NX_RELEASE: the runtime and the game's glue only (the recompiled game code does not change with it).
 if(NX_RELEASE)
     target_compile_definitions(${NX_GAME} PRIVATE NX_RELEASE)

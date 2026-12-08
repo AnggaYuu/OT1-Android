@@ -101,7 +101,7 @@ fi
 
 targets=("$game")
 extra_libs=()
-if [ "$nce" = 1 ] && { [ "$game" = "p5r" ] || [ "$game" = "dread" ] || [ "$game" = "prime" ] || [ "$game" = "fe3h" ] || [ "$game" = "octopath2" ]; }; then
+if [ "$nce" = 1 ] && { [ "$game" = "p5r" ] || [ "$game" = "dread" ] || [ "$game" = "prime" ] || [ "$game" = "fe3h" ] || [ "$game" = "octopath2" ] || [ "$game" = "octopath1" ]; }; then
     harness="$root/private/build/spirv_harness_android/libspirvharness.so"
     if [ ! -f "$harness" ]; then
         echo "ERROR: missing $harness" >&2
